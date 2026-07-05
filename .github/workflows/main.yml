@@ -1,0 +1,47 @@
+name: macOS Remote VNC via Tailscale
+
+on:
+  workflow_dispatch: # Déclenchement manuel depuis l'interface GitHub
+
+jobs:
+  remote-desktop:
+    runs-on: macos-latest
+
+    steps:
+      - name: Récupérer le code du dépôt
+        uses: actions/checkout@v4
+
+      # 1. Connexion automatique à ton réseau privé Tailscale
+      - name: Connexion au réseau Tailscale
+        uses: tailscale/github-action@v4
+        with:
+          authkey: ${{ secrets.TAILSCALE_AUTH_KEY }}
+
+      # 2. Activation du serveur VNC natif de macOS (Screen Sharing)
+      - name: Activer et configurer le VNC macOS
+        run: |
+          echo "=== Création de l'utilisateur VNC ==="
+          sudo dscl . -create /Users/vncuser
+          sudo dscl . -create /Users/vncuser UserShell /bin/bash
+          sudo dscl . -create /Users/vncuser RealName "VNC User"
+          sudo dscl . -create /Users/vncuser UniqueID 502
+          sudo dscl . -create /Users/vncuser PrimaryGroupID 20
+          sudo dscl . -create /Users/vncuser NFSHomeDirectory /Users/vncuser
+          sudo dscl . -passwd /Users/vncuser "MonMotDePasseSecurise123!"
+          sudo createhomedir -c -u vncuser
+          
+          echo "=== Attribution des droits Administrateur ==="
+          sudo dscl . -append /Groups/admin GroupMembership vncuser
+
+          echo "=== Activation du partage d'écran macOS ==="
+          sudo launchctl load -w /System/Library/LaunchDaemons/com.apple.screensharing.plist
+
+      # 3. Maintien de la machine active pendant 1 heure (3600 secondes)
+      - name: Maintenir la session active (Timeout 1 heure)
+        run: |
+          echo "=========================================================="
+          echo "  Machine macOS prête ! Connecte-toi via Tailscale."
+          echo "  Identifiant de connexion VNC : vncuser"
+          echo "  Mot de passe VNC             : MonMotDePasseSecurise123!"
+          echo "=========================================================="
+          sleep 3600
